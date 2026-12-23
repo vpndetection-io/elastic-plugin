@@ -302,8 +302,31 @@ equal(
     listed['vpndetection'],
     {'source': {'vpn': True, 'vpn_provider': 'next_vpn', 'vpn_confidence': 'high'}},
 )
-for address, private in (('172.15.0.1', False), ('172.31.0.1', True), ('100.64.0.1', True), ('fe80::1', True)):
-    equal('vpndetection' in enriched({'source': {'ip': [address, '198.51.100.10']}}), private, address)
+for address, passed_over in (
+    ('172.15.0.1', False),
+    ('172.31.0.1', True),
+    ('100.64.0.1', True),
+    ('fe80::1', True),
+    ('febf::1', True),
+    ('::ffff:10.0.0.1', True),
+    ('172.xx.1.1', True),
+    ('172.', True),
+    ('unknown', True),
+    ('-', True),
+    ('', True),
+):
+    listed = enriched({'source': {'ip': [address, '198.51.100.10']}})
+    equal(['vpndetection' in listed, 'tags' in listed], [passed_over, False], address)
+# A key with a dot in it is the same field to Elasticsearch, and an ingest pipeline has to be told so.
+equal(enriched({'source.ip': '198.51.100.66'})['vpndetection'], {'source': {'tor': True}})
+# An older answer goes, and so does one that the log's sender wrote.
+equal(enriched({'source': {'ip': '10.0.0.1'}, 'vpndetection': {'source': {'tor': True}}}), {'source': {'ip': '10.0.0.1'}})
+equal(
+    enriched({'source': {'ip': '198.51.100.66'}, 'vpndetection': {'source': {'vpn': True}, 'client': {'vpn': True}}})[
+        'vpndetection'
+    ],
+    {'source': {'tor': True}, 'client': {'vpn': True}},
+)
 
 # What goes wrong says so, and leaves what works alone: a download cut short, and one that is to take another's place.
 api.updated = '2026-12-25'
@@ -333,6 +356,16 @@ equal([code, 'The README lists the privileges it needs' in said], [1, True], sai
 admin.call('PUT', '/_ingest/pipeline/theirs', {'processors': [{'set': {'field': 'x', 'value': 1}}]})
 code, said = run('--pipeline', 'theirs')
 equal([code, 'that this did not make' in said], [1, True], said)
+
+# A license that ended is said once, by a run that fails, and its flags go.
+api.updated = '2026-12-26'
+del api.rows['vpn_ip_v1'], api.rows['vpn_ip_extended_v1']
+code, said = run()
+equal([code, 'vpn_ip_v1: your organization has no license for it any more' in said], [1, True], said)
+assert '9 databases' in said, said
+equal('vpn' in enriched({'source': {'ip': '198.51.100.10'}})['vpndetection']['source'], False)
+code, said = run()
+equal(code, 0, said)
 
 code, said = run('remove')
 equal(code, 0, said)
