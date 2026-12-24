@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.1 - 2026-12-24
+
+Download the loader again and run it once, and it makes your pipeline anew with both of these.
+
+### Fixes
+
+- Replace what a log line already says under `vpndetection` however its keys are written, with dots or in a list as well ([`4f3b4c8`](https://github.com/vpndetection-io/elastic-plugin/commit/4f3b4c87d5fb17c1c4e2f15b61233f6da83dcb5f))
+- Keep what a list under `vpndetection` holds that isn't the pipeline's, and add the answer to it ([`1a221fe`](https://github.com/vpndetection-io/elastic-plugin/commit/1a221fe6cb771ca732991f4db7fd358349aaa0d6))
+
 ## 1.0.0 - 2026-12-24
 
 ### Features
