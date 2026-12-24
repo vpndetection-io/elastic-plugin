@@ -34,7 +34,7 @@ import zlib
 
 BRAND = 'vpndetection'
 TITLE = 'VPNDetection'
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 SITE = 'https://api.vpndetection.io'
 DATABASE_API = '/api/v1/database'
 EXAMPLE = 'tor_ip_v1,relay_ip_v1'

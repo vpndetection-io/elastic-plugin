@@ -2,6 +2,15 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.2 - 2026-12-24
+
+Download the loader again and run it once, and it makes your pipeline anew with both of these.
+
+### Fixes
+
+- Look an address up wherever a log line writes it: in a `source.ip` key beside a `source` map, or in a list of maps ([`7ad86f7`](https://github.com/vpndetection-io/elastic-plugin/commit/7ad86f784d604f86ba2e5913c8eb94e09436c405))
+- Keep an event whose list under `vpndetection` holds a bare value, which Elasticsearch refused once the answer was added ([`cb4b89a`](https://github.com/vpndetection-io/elastic-plugin/commit/cb4b89ab5f9d518e8a8f5a5c163ee64888998da7))
+
 ## 1.0.1 - 2026-12-24
 
 Download the loader again and run it once, and it makes your pipeline anew with both of these.
