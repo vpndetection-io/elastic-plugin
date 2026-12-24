@@ -58,7 +58,8 @@ DATABASES = {
 
 # Runs before the lookups: every database is asked about one address. Of a list, such as host.ip, that is the first
 # public one, since a lookup of the whole list would mix what two databases say of two addresses. What the event says
-# already goes, whether it's an older answer or something its sender wrote.
+# already goes, whether it's an older answer or something its sender wrote, and however its keys are written: a.b is one
+# key to a script, and to Elasticsearch the same field as b under a.
 CHOOSE = """
 boolean isAddress(String ip) {
   for (int i = 0; i < ip.length(); i++) {
@@ -85,8 +86,14 @@ boolean isPrivate(String text) {
 }
 def chosen = [:];
 def said = ctx['vpndetection'];
+if (!(said instanceof Map)) { ctx.remove('vpndetection'); }
+ctx.remove(params.lookup);
 for (def root : params.roots) {
-  if (said instanceof Map) { said.remove(root); }
+  if (said instanceof Map) { said.keySet().removeIf(key -> key == root || key.startsWith(root + '.')); }
+  String path = 'vpndetection.' + root;
+  for (def key : new ArrayList(ctx.keySet())) {
+    if (key == path || key.startsWith(path + '.')) { ctx.remove(key); }
+  }
   def ip = ctx[root] instanceof Map ? ctx[root].ip : ctx[root + '.ip'];
   if (ip instanceof List) {
     def open = null;

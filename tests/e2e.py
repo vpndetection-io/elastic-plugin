@@ -327,6 +327,20 @@ equal(
     ],
     {'source': {'tor': True}, 'client': {'vpn': True}},
 )
+# Written with dots or in a list it is the same field to Elasticsearch, and goes too. What isn't this pipeline's stays.
+for written in (
+    {'vpndetection.source.relay': True},
+    {'vpndetection.source': {'relay': True}},
+    {'vpndetection': {'source.relay': True}},
+    {'vpndetection': [{'source': {'relay': True}}]},
+):
+    tor = {'source': {'ip': '198.51.100.66'}}
+    equal(enriched({**tor, **written}), {**tor, 'vpndetection': {'source': {'tor': True}}}, written)
+    equal(enriched({'message': 'x', **written}), {'message': 'x'}, written)
+others = {'message': 'x', 'vpndetection': {'note': 'y', 'sourced': 1}, 'vpndetection.sourced.at': 2}
+equal(enriched(others), others)
+# The place the lookups write to is the pipeline's alone.
+equal(enriched({'message': 'x', 'vpndetection_lookup': {'source': {'tor': {}}}}), {'message': 'x'})
 
 # What goes wrong says so, and leaves what works alone: a download cut short, and one that is to take another's place.
 api.updated = '2026-12-25'
