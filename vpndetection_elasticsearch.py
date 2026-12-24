@@ -84,16 +84,21 @@ boolean isPrivate(String text) {
   }
   return ip == '::1';
 }
+void forget(def at, String field) {
+  if (at instanceof List) {
+    for (def one : at) { forget(one, field); }
+  } else if (at instanceof Map) {
+    for (def key : new ArrayList(at.keySet())) {
+      if (key == field || key.startsWith(field + '.')) { at.remove(key); }
+    }
+  }
+}
 def chosen = [:];
 def said = ctx['vpndetection'];
-if (!(said instanceof Map)) { ctx.remove('vpndetection'); }
 ctx.remove(params.lookup);
 for (def root : params.roots) {
-  if (said instanceof Map) { said.keySet().removeIf(key -> key == root || key.startsWith(root + '.')); }
-  String path = 'vpndetection.' + root;
-  for (def key : new ArrayList(ctx.keySet())) {
-    if (key == path || key.startsWith(path + '.')) { ctx.remove(key); }
-  }
+  forget(ctx, 'vpndetection.' + root);
+  forget(said, root);
   def ip = ctx[root] instanceof Map ? ctx[root].ip : ctx[root + '.ip'];
   if (ip instanceof List) {
     def open = null;
@@ -104,7 +109,8 @@ for (def root : params.roots) {
   }
   if (ip instanceof String) { chosen[root] = ['ip': ip]; }
 }
-if (said instanceof Map && said.isEmpty()) { ctx.remove('vpndetection'); }
+if (said instanceof List) { said.removeIf(one -> one instanceof Map && one.isEmpty()); }
+if ((said instanceof List || said instanceof Map) && said.isEmpty()) { ctx.remove('vpndetection'); }
 if (!chosen.isEmpty()) { ctx[params.lookup] = chosen; }
 """
 
@@ -134,6 +140,8 @@ for (def root : params.roots) {
   if (!proxies.isEmpty()) { more.proxy = proxies; }
   if (!providers.isEmpty()) { more.proxy_provider = providers; }
   if (!more.isEmpty()) {
+    // A list holds what a line says of its own there, and to Elasticsearch one more map in it is the same field.
+    if (ctx[params.brand] instanceof List) { ctx[params.brand].add([(root): more]); continue; }
     if (!(ctx[params.brand] instanceof Map)) { ctx[params.brand] = [:]; }
     ctx[params.brand][root] = more;
   }

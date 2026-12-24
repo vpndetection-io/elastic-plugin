@@ -337,8 +337,16 @@ for written in (
     tor = {'source': {'ip': '198.51.100.66'}}
     equal(enriched({**tor, **written}), {**tor, 'vpndetection': {'source': {'tor': True}}}, written)
     equal(enriched({'message': 'x', **written}), {'message': 'x'}, written)
-others = {'message': 'x', 'vpndetection': {'note': 'y', 'sourced': 1}, 'vpndetection.sourced.at': 2}
-equal(enriched(others), others)
+for others in (
+    {'vpndetection': {'note': 'y', 'sourced': 1}, 'vpndetection.sourced.at': 2},
+    {'vpndetection': [{'note': 'y'}, {'client': {'vpn': True}}]},
+):
+    equal(enriched({'message': 'x', **others}), {'message': 'x', **others})
+listed = {'vpndetection': [{'note': 'y', 'source.relay': True}, {'source': {'relay': True}}]}
+equal(
+    enriched({'source': {'ip': '198.51.100.66'}, **listed})['vpndetection'],
+    [{'note': 'y'}, {'source': {'tor': True}}],
+)
 # The place the lookups write to is the pipeline's alone.
 equal(enriched({'message': 'x', 'vpndetection_lookup': {'source': {'tor': {}}}}), {'message': 'x'})
 
