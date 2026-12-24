@@ -319,6 +319,7 @@ for address, passed_over in (
     equal(['vpndetection' in listed, 'tags' in listed], [passed_over, False], address)
 # A key with a dot in it is the same field to Elasticsearch, and an ingest pipeline has to be told so.
 equal(enriched({'source.ip': '198.51.100.66'})['vpndetection'], {'source': {'tor': True}})
+equal(enriched({'source.ip': '198.51.100.66', 'source': {'port': 1}}).get('vpndetection'), {'source': {'tor': True}})
 # An older answer goes, and so does one that the log's sender wrote.
 equal(enriched({'source': {'ip': '10.0.0.1'}, 'vpndetection': {'source': {'tor': True}}}), {'source': {'ip': '10.0.0.1'}})
 equal(
@@ -345,6 +346,11 @@ for others in (
 listed = {'vpndetection': [{'note': 'y', 'source.relay': True}, {'source': {'relay': True}}]}
 equal(
     enriched({'source': {'ip': '198.51.100.66'}, **listed})['vpndetection'],
+    [{'note': 'y'}, {'source': {'tor': True}}],
+)
+# A bare value beside the answer would have Elasticsearch refuse the document.
+equal(
+    enriched({'source': {'ip': '198.51.100.66'}, 'vpndetection': ['x', {'note': 'y'}]})['vpndetection'],
     [{'note': 'y'}, {'source': {'tor': True}}],
 )
 # The place the lookups write to is the pipeline's alone.

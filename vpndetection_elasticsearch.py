@@ -99,7 +99,7 @@ ctx.remove(params.lookup);
 for (def root : params.roots) {
   forget(ctx, 'vpndetection.' + root);
   forget(said, root);
-  def ip = ctx[root] instanceof Map ? ctx[root].ip : ctx[root + '.ip'];
+  def ip = ctx[root] instanceof Map && ctx[root].ip != null ? ctx[root].ip : ctx[root + '.ip'];
   if (ip instanceof List) {
     def open = null;
     for (def one : ip) {
@@ -140,8 +140,13 @@ for (def root : params.roots) {
   if (!proxies.isEmpty()) { more.proxy = proxies; }
   if (!providers.isEmpty()) { more.proxy_provider = providers; }
   if (!more.isEmpty()) {
-    // A list holds what a line says of its own there, and to Elasticsearch one more map in it is the same field.
-    if (ctx[params.brand] instanceof List) { ctx[params.brand].add([(root): more]); continue; }
+    // A list holds what a line says of its own there, and to Elasticsearch one more map in it is the same field. It
+    // refuses a document whose list has a bare value beside a map, so those go.
+    if (ctx[params.brand] instanceof List) {
+      ctx[params.brand].removeIf(one -> !(one instanceof Map));
+      ctx[params.brand].add([(root): more]);
+      continue;
+    }
     if (!(ctx[params.brand] instanceof Map)) { ctx[params.brand] = [:]; }
     ctx[params.brand][root] = more;
   }

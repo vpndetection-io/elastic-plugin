@@ -140,7 +140,7 @@ An `ip` that is no address at all gets the tag `_vpndetection_lookup_failure`, a
 | --- | --- | --- |
 | `--databases` | all that your key may download | The databases to load, such as `tor_ip_v1,relay_ip_v1`. Most proxy databases come in several windows, and it takes the one of 7 days unless you name another |
 | `--fields` | `source,destination` | Whose `.ip` to look up |
-| `--pipeline` | `vpndetection` | What to call the ingest pipeline. If you make two, run the loader for one after the other, never for both at once |
+| `--pipeline` | `vpndetection` | What to call the ingest pipeline. If you make two, give each its own `--fields`, since the later one takes away what the first said of the same field, and run the loader for one after the other, never for both at once |
 
 With a user in place of an Elasticsearch key, set `ELASTICSEARCH_USERNAME` and `ELASTICSEARCH_PASSWORD`. If your cluster's certificate is signed by an authority of your own, put that authority's file in `ELASTICSEARCH_CA_CERTS`.
 
