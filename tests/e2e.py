@@ -319,7 +319,12 @@ for address, passed_over in (
     equal(['vpndetection' in listed, 'tags' in listed], [passed_over, False], address)
 # A key with a dot in it is the same field to Elasticsearch, and an ingest pipeline has to be told so.
 equal(enriched({'source.ip': '198.51.100.66'})['vpndetection'], {'source': {'tor': True}})
-equal(enriched({'source.ip': '198.51.100.66', 'source': {'port': 1}}).get('vpndetection'), {'source': {'tor': True}})
+for written in (
+    {'source.ip': '198.51.100.66', 'source': {'port': 1}},
+    {'source.ip': '198.51.100.66', 'source': {'ip': '10.0.0.1'}},
+    {'source': [{'port': 1}, {'ip': '10.0.0.1'}, {'ip': ['198.51.100.66']}]},
+):
+    equal(enriched(written).get('vpndetection'), {'source': {'tor': True}}, written)
 # An older answer goes, and so does one that the log's sender wrote.
 equal(enriched({'source': {'ip': '10.0.0.1'}, 'vpndetection': {'source': {'tor': True}}}), {'source': {'ip': '10.0.0.1'}})
 equal(

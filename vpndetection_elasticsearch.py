@@ -56,8 +56,9 @@ DATABASES = {
     'cdn_ip': ('cdn', ['provider', 'confidence']),
 }
 
-# Runs before the lookups: every database is asked about one address. Of a list, such as host.ip, that is the first
-# public one, since a lookup of the whole list would mix what two databases say of two addresses. What the event says
+# Runs before the lookups: every database is asked about one address. Of several, in a list such as host.ip or under
+# keys that Elasticsearch reads as one field, that is the first public one, since a lookup of them all would mix what
+# two databases say of two addresses. What the event says
 # already goes, whether it's an older answer or something its sender wrote, and however its keys are written: a.b is one
 # key to a script, and to Elasticsearch the same field as b under a.
 CHOOSE = """
@@ -93,19 +94,28 @@ void forget(def at, String field) {
     }
   }
 }
+void collect(def ip, List held) {
+  if (ip instanceof List) {
+    for (def one : ip) { collect(one, held); }
+  } else if (ip != null) { held.add(ip); }
+}
+void gather(def at, List held) {
+  if (at instanceof List) {
+    for (def one : at) { gather(one, held); }
+  } else if (at instanceof Map) { collect(at.ip, held); }
+}
 def chosen = [:];
 def said = ctx['vpndetection'];
 ctx.remove(params.lookup);
 for (def root : params.roots) {
   forget(ctx, 'vpndetection.' + root);
   forget(said, root);
-  def ip = ctx[root] instanceof Map && ctx[root].ip != null ? ctx[root].ip : ctx[root + '.ip'];
-  if (ip instanceof List) {
-    def open = null;
-    for (def one : ip) {
-      if (one instanceof String && isAddress(one) && !isPrivate(one)) { open = one; break; }
-    }
-    ip = open;
+  List held = new ArrayList();
+  gather(ctx[root], held);
+  collect(ctx[root + '.ip'], held);
+  def ip = held.size() == 1 ? held[0] : null;
+  for (def one : held) {
+    if (one instanceof String && isAddress(one) && !isPrivate(one)) { ip = one; break; }
   }
   if (ip instanceof String) { chosen[root] = ['ip': ip]; }
 }
