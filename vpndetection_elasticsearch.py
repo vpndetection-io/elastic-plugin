@@ -62,13 +62,46 @@ DATABASES = {
 # already goes, whether it's an older answer or something its sender wrote, and however its keys are written: a.b is one
 # key to a script, and to Elasticsearch the same field as b under a.
 CHOOSE = """
-boolean isAddress(String ip) {
-  for (int i = 0; i < ip.length(); i++) {
-    char c = ip.charAt(i);
-    if (!(c >= (char)'0' && c <= (char)'9' || c >= (char)'a' && c <= (char)'f' || c >= (char)'A' && c <= (char)'F'
-        || c == (char)'.' || c == (char)':')) { return false; }
+boolean isFour(String ip) {
+  int parts = 0;
+  int start = 0;
+  for (int i = 0; i <= ip.length(); i++) {
+    if (i < ip.length() && ip.charAt(i) != (char)'.') {
+      if (ip.charAt(i) < (char)'0' || ip.charAt(i) > (char)'9') { return false; }
+      continue;
+    }
+    String part = ip.substring(start, i);
+    if (part.isEmpty() || part.length() > 3 || part.length() > 1 && part.startsWith('0')) { return false; }
+    if (Integer.parseInt(part) > 255) { return false; }
+    parts++;
+    start = i + 1;
   }
-  return ip.indexOf('.') > 0 || ip.indexOf(':') >= 0;
+  return parts == 4;
+}
+boolean isAddress(String ip) {
+  int last = ip.lastIndexOf(':');
+  if (last < 0) { return isFour(ip); }
+  String six = ip;
+  if (ip.indexOf('.') >= 0) {
+    if (!isFour(ip.substring(last + 1))) { return false; }
+    six = ip.substring(0, last + 1) + '0:0';
+  }
+  int gap = six.indexOf('::');
+  if (gap >= 0 && six.indexOf('::', gap + 1) >= 0) { return false; }
+  if (six.startsWith(':') && gap != 0 || six.endsWith(':') && !six.endsWith('::')) { return false; }
+  int groups = 0;
+  int digits = 0;
+  for (int i = 0; i < six.length(); i++) {
+    char c = six.charAt(i);
+    if (c == (char)':') { digits = 0; continue; }
+    if (!(c >= (char)'0' && c <= (char)'9' || c >= (char)'a' && c <= (char)'f' || c >= (char)'A' && c <= (char)'F')) {
+      return false;
+    }
+    digits++;
+    if (digits == 1) { groups++; }
+    if (digits > 4) { return false; }
+  }
+  return gap >= 0 ? groups < 8 : groups == 8;
 }
 boolean isPrivate(String text) {
   String ip = text.toLowerCase();
@@ -402,8 +435,7 @@ def load(es, databases, database, build, columns):
 def fill(es, databases, database, build, columns, index):
     """Streams a database into an index, and answers how many ranges that made and an address in the first."""
     count, probe, waiting = 0, None, set()
-    # Asked again at the end, since a new build can come out while a long download runs.
-    sums = {sum_of(databases, database)}
+    asked = sum_of(databases, database)
     with databases.open('download', id=database, format='csvgz') as response:
         download = Hashed(response)
         pool = concurrent.futures.ThreadPoolExecutor(WORKERS)
@@ -423,7 +455,9 @@ def fill(es, databases, database, build, columns, index):
                 pass
         finally:
             pool.shutdown(cancel_futures=True)
-    if download.sha256.hexdigest() not in sums | {sum_of(databases, database)}:
+    found = download.sha256.hexdigest()
+    # Asked again only where it has to be, since a new build can come out while a long download runs.
+    if found != asked and found != sum_of(databases, database):
         raise Failure('the download does not match its checksum')
     if not count:
         raise Failure('the download holds no ranges')
@@ -624,10 +658,21 @@ def current(es, name):
     return meta.get('builds', {}), meta.get('fields', []), meta['managed_by']
 
 
+def kind_of(database):
+    return DATABASES.get(base_of(database), (None,))[0]
+
+
 def subject(database):
     """What a database says of an address. Two can say the same: IP Geolocation has the country IP Country has."""
-    kind = DATABASES.get(base_of(database), (None,))[0]
+    kind = kind_of(database)
     return 'place' if kind in ('country', 'geolocation') else kind
+
+
+def ended(builds, wanted):
+    """The databases a pipeline looks up that no license covers any more, nor another database that says as much."""
+    kinds = {kind_of(database) for database in wanted}
+    # IP Geolocation has all that IP Country has, and IP Country only the country of what IP Geolocation has.
+    return [old for old in builds if not kinds & {kind_of(old), 'geolocation' if kind_of(old) == 'country' else None}]
 
 
 def update(es, databases, args):
@@ -639,12 +684,6 @@ def update(es, databases, args):
     stale = args.fields != roots or maker != USER_AGENT
     failed = False
     loaded = {}
-    if not args.databases:
-        # A license that ended takes its flags with it, which a run that ends well would never tell anybody.
-        for old in builds:
-            if subject(old) not in {subject(database) for database in wanted}:
-                failed = True
-                say(f'{old}: your organization has no license for it any more, so nothing is looked up in it')
     for database in wanted:
         columns = DATABASES[base_of(database)][1]
         fields = [name for name, _ in typed(columns)]
@@ -665,7 +704,10 @@ def update(es, databases, args):
                     es.call('PUT', f'/_ingest/pipeline/{args.pipeline}', pipeline(there, roots or args.fields))
                     stale = True
                     es.call('DELETE', f'/_enrich/policy/{policy}')
+                    # No later database's pipeline may name it, should this one not be made again.
+                    del known[policy]
                 execute(es, database, build, index, columns, probe)
+                known[policy] = fields
             finally:
                 es.call('DELETE', f'/{index}?ignore_unavailable=true')
             loaded[database] = build
@@ -678,14 +720,23 @@ def update(es, databases, args):
             for old, made in builds.items():
                 if subject(old) == subject(database) and f'{BRAND}-{old}' in there:
                     loaded.setdefault(old, made)
-    if not loaded:
+    # A pipeline whose every license has ended is left with no lookup, and not deleted: another may name it.
+    if not loaded and (args.databases or not maker):
         raise Failure('no database is loaded, so there is no pipeline to make')
     if stale or loaded != builds:
         es.call('PUT', f'/_ingest/pipeline/{args.pipeline}', pipeline(loaded, args.fields))
-        say(f'the ingest pipeline {args.pipeline} looks up {looked_up(args.fields)} in {len(loaded)} databases')
+        if loaded:
+            say(f'the ingest pipeline {args.pipeline} looks up {looked_up(args.fields)} in {len(loaded)} databases')
+    # A license that ended takes its fields with it, which a run that ends well would never tell anybody.
+    for old in [] if args.databases else ended(builds, wanted):
+        if old not in loaded:
+            failed = True
+            say(f'{old}: your organization has no license for it any more, so nothing is looked up in it')
     for policy in policies(es):
         if database_of(policy) not in loaded and drop(es, policy):
             say(f'removed {policy}, which no pipeline uses')
+    if not loaded:
+        raise Failure(f'no database is loaded, so the ingest pipeline {args.pipeline} looks nothing up')
     return failed
 
 

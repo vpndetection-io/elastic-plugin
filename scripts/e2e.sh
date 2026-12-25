@@ -5,7 +5,7 @@ set -euo pipefail
 
 python="${PYTHON_IMAGE:-python:3.14-slim}"
 versions=("$@")
-[ "${#versions[@]}" -gt 0 ] || versions=(9.5.8 8.19.26 7.17.28)
+[ "${#versions[@]}" -gt 0 ] || versions=(9.6.0 8.19.26 7.17.28)
 here="$(cd "$(dirname "$0")/.." && pwd)"
 name="vpndetection-elasticsearch-$$"
 work="$(mktemp -d)"

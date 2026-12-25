@@ -79,7 +79,7 @@ PUT _ingest/pipeline/logs@custom
 
 The pipeline looks up what is in `source.ip` and `destination.ip`. Behind a load balancer or a CDN, `source.ip` is often that machine and not the person, and then the lines say nothing, or say `cdn` on every one. If your logs keep the visitor somewhere else, name that field when you run the loader, as in `--fields client` for `client.ip`. If they don't keep it at all, [have your server log it](https://docs.vpndetection.io/get-started/visitor-address?utm_source=readme&utm_medium=referral&utm_campaign=elastic-plugin) first.
 
-Where the field is a list, as `host.ip` is, the first public address in it is looked up. Whatever a log line already says under `vpndetection` for that field is replaced, so a sender can't write `tor` there, or leave it out.
+Where the field is a list, as `host.ip` is, the first public address in it is looked up, and text that isn't quite one, such as `203.0.113.9:443`, is passed over. Whatever a log line already says under `vpndetection` for that field is replaced, so a sender can't write `tor` there, or leave it out.
 
 ## Leave relays out of your alerts
 
@@ -114,7 +114,7 @@ The databases are rebuilt daily, and VPN services change servers all the time. R
 17 11 * * * . /etc/vpndetection.env && python3 /opt/vpndetection_elasticsearch.py
 ```
 
-It loads only what has a new build, and Elasticsearch changes over at once, so no log line goes unchecked in between. When a load fails, the build you had stays in use, and the loader says why and exits with `1`. It does the same on the day a license has ended, when that database's flags stop coming. Have something watch for that, because an old build looks fine from the outside.
+It loads only what has a new build, and Elasticsearch changes over at once, so no log line goes unchecked in between. When a load fails, the build you had stays in use, and the loader says why and exits with `1`. It does the same on the day a license has ended, when that database's flags stop coming. If it was your only license, the pipeline stays where it is and marks nothing, and every run exits with `1`. Have something watch for that, because an old build looks fine from the outside.
 
 ## Fields
 

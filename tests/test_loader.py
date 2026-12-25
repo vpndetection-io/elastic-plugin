@@ -125,6 +125,18 @@ class Choice(unittest.TestCase):
         del loader.os.environ['VPNDETECTION_TEST']
         self.assertEqual(loader.env('VPNDETECTION_TEST', 'none'), 'none')
 
+    def test_what_ended_when_a_license_did(self):
+        cases = [
+            # What says the same takes a database's place.
+            (['vpn_ip_v1'], ['vpn_ip_extended_v1'], []),
+            (['resproxy_ip_7d_v1'], ['resproxy_ip_30d_v1'], []),
+            (['cdn_ip_v1', 'tor_ip_v1'], ['tor_ip_v1'], ['cdn_ip_v1']),
+            (['cdn_ip_v1', 'relay_ip_v1'], [], ['cdn_ip_v1', 'relay_ip_v1']),
+        ]
+        for builds, wanted, gone in cases:
+            with self.subTest(builds=builds, wanted=wanted):
+                self.assertEqual(loader.ended(dict.fromkeys(builds, '20261223'), wanted), gone)
+
 
 class Cluster:
     """Elasticsearch as far as one test needs it: what each call answers, by its method and path, and what was asked."""
@@ -159,12 +171,15 @@ class Loading(unittest.TestCase):
 
         def newer(what, **query):
             asked.append(what)
-            return ask(what, **query) if len(asked) == 1 else {'checksums': {'sha256': 'the next build'}}
+            return ask(what, **query) if len(asked) == own else {'checksums': {'sha256': 'another build'}}
 
         databases.ask = newer
-        count, probe = loader.fill(Cluster(), databases, 'tor_ip_v1', '20261223', ['confidence'], 'x')
-        self.assertEqual((count, probe, asked), (1, '198.51.100.66', ['checksum', 'checksum']))
-        asked.append('one more')
+        # The build of the first answer, which is asked for once, then of the second.
+        for own in (1, 2):
+            asked.clear()
+            count, probe = loader.fill(Cluster(), databases, 'tor_ip_v1', '20261223', ['confidence'], 'x')
+            self.assertEqual((count, probe, asked), (1, '198.51.100.66', ['checksum'] * own))
+        own = 0
         with self.assertRaisesRegex(loader.Failure, 'does not match its checksum'):
             loader.fill(Cluster(), databases, 'tor_ip_v1', '20261223', ['confidence'], 'x')
 
