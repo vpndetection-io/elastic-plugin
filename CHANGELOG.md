@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.3 - 2026-12-25
+
+Download the loader again and run it once, and it makes your pipeline anew.
+
+### Fixes
+
+- Pass over text that only looks like an address, such as `203.0.113.9:443` or `1.2.3`: it was looked up in place of the real address after it in a list ([`de21bb7`](https://github.com/vpndetection-io/elastic-plugin/commit/de21bb78bbae32d15786279505d6311e1af0ca85))
+- Mark nothing once your last license has ended. The loader said so and left the pipeline answering from the old databases ([`de21bb7`](https://github.com/vpndetection-io/elastic-plugin/commit/de21bb78bbae32d15786279505d6311e1af0ca85))
+- Keep a download that matches its checksum when the checksum can't be asked for a second time ([`de21bb7`](https://github.com/vpndetection-io/elastic-plugin/commit/de21bb78bbae32d15786279505d6311e1af0ca85))
+- Make the second of two databases again when both change their columns and the first one fails ([`de21bb7`](https://github.com/vpndetection-io/elastic-plugin/commit/de21bb78bbae32d15786279505d6311e1af0ca85))
+
 ## 1.0.2 - 2026-12-24
 
 Download the loader again and run it once, and it makes your pipeline anew with both of these.
