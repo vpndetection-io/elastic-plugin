@@ -154,7 +154,7 @@ On each node, the two free databases take 7 MB of disk and VPN IP takes 430 MB, 
 
 ## Development
 
-`python3 -m unittest discover tests` runs the tests that need no Elasticsearch. `bash scripts/e2e.sh` runs the rest in Docker, on Elasticsearch 9.5, 8.19 and 7.17.
+`python3 -m unittest discover tests` runs the tests that need no Elasticsearch. `bash scripts/e2e.sh` runs the rest in Docker, on Elasticsearch 9.6, 8.19 and 7.17.
 
 ## Other Libraries
 
