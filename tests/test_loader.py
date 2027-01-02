@@ -102,6 +102,11 @@ class Choice(unittest.TestCase):
         with self.assertRaisesRegex(loader.Failure, 'does not accept the key'):
             loader.Databases('wrong', f'http://127.0.0.1:{self.api.port}').licensed()
 
+    def test_a_refusal_it_has_no_words_for_is_told_in_the_answer_s_own(self):
+        self.api.paused = {'tor_ip_v1'}
+        with self.assertRaisesRegex(loader.Failure, 'VPNDetection says: Your organization.s free downloads are paused'):
+            self.databases.ask('checksum', id='tor_ip_v1', format='csv')
+
     def test_every_call_names_the_loader(self):
         self.databases.licensed()
         self.assertEqual(self.api.agents, {f'vpndetection-elasticsearch/{loader.VERSION}'})

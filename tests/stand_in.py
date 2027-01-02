@@ -44,6 +44,7 @@ DATABASES = {
 }
 # In the list, but not licensed.
 UNLICENSED = ['mobproxy_ip_7d_v1']
+PAUSED = "Your organization's free downloads are paused. To open them again, tell us who uses the data."
 
 
 class DatabaseApi:
@@ -54,6 +55,7 @@ class DatabaseApi:
         self.downloads = []
         self.broken = set()
         self.truncated = set()
+        self.paused = set()
         # Whose checksum is answered once, and refused when it's asked for again.
         self.once = set()
         self.sums = []
@@ -93,6 +95,8 @@ class DatabaseApi:
                     )
                 if what == 'metadata':
                     return self.answer(200, {'id': database, 'updated': api.updated})
+                if database in api.paused:
+                    return self.answer(403, {'rc': 'DOWNLOADS_PAUSED', 'message': PAUSED})
                 if database not in api.rows:
                     return self.answer(403, {'rc': 'NOT_LICENSED'})
                 if what == 'download':

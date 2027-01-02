@@ -318,10 +318,13 @@ class Databases:
             return urllib.request.urlopen(request, timeout=300)
         except urllib.error.HTTPError as error:
             try:
-                code = json.loads(error.read()).get('rc')
+                answer = json.loads(error.read())
             except ValueError:
-                code = None
-            raise Failure(self.refusals.get(code, f'{TITLE} answered {code or error.code}')) from error
+                answer = {}
+            code, message = answer.get('rc'), answer.get('message')
+            # A refusal newer than this loader explains itself.
+            said = f'{TITLE} says: {message}' if message else f'{TITLE} answered {code or error.code}'
+            raise Failure(self.refusals.get(code, said)) from error
         except (OSError, http.client.HTTPException) as error:
             raise Failure(f"can't reach {TITLE}: {error}") from error
 
