@@ -2,6 +2,12 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff.
 
+## 1.0.4 - 2027-01-02
+
+### Fixes
+
+- A refusal the loader has no words for, such as paused free downloads, is told in the answer's own, which say what to do. It used to print the bare code ([`33b3c2c`](https://github.com/vpndetection-io/elastic-plugin/commit/33b3c2cb9eb8553427705abdba1ed4967aae4d41))
+
 ## 1.0.3 - 2026-12-25
 
 Download the loader again and run it once, and it makes your pipeline anew.
